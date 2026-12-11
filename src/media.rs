@@ -1,13 +1,21 @@
 //! Media embedded in a .pptx (the `ppt/media/` folder of the ZIP archive).
 //! The file is only read: only the list of names in the archive is walked.
+//!
+//! A `.pptx` is a ZIP archive; PowerPoint stores every embedded image, sound and
+//! video in its `ppt/media/` folder, named `media<n>.<extension>` or
+//! `image<n>.<extension>`. The extension tells the kind of media; images are not
+//! counted. Reading the central directory of the archive is enough: nothing is
+//! extracted or decompressed, so even a large presentation is inspected quickly.
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::path::Path;
 
+/// Audio extensions, lower case.
 const AUDIO: &[&str] = &[
     "mp3", "wav", "m4a", "wma", "aac", "aif", "aiff", "mid", "midi", "ogg", "flac",
 ];
+/// Video extensions, lower case.
 const VIDEO: &[&str] = &[
     "mp4", "m4v", "mov", "wmv", "avi", "mpg", "mpeg", "mkv", "webm", "asf", "3gp",
 ];
@@ -15,11 +23,16 @@ const VIDEO: &[&str] = &[
 /// Audio counted by format (MP3, WAV…), videos grouped together.
 #[derive(Debug, Default, PartialEq)]
 pub struct Media {
+    /// Number of audio files by format, upper case (`MP3`); sorted by format so that
+    /// the label is stable.
     pub audio: BTreeMap<String, usize>,
+    /// Number of video files, all formats together.
     pub videos: usize,
 }
 
 impl Media {
+    /// Counts the media among the names of an archive's entries. Only entries under
+    /// `ppt/media/` count; the extension is case-insensitive.
     pub fn from_names<'a>(names: impl Iterator<Item = &'a str>) -> Self {
         let mut media = Media::default();
         for name in names {
@@ -39,6 +52,7 @@ impl Media {
         media
     }
 
+    /// Adds the media of another file: used for the total under the results.
     pub fn add(&mut self, other: &Media) {
         for (format, count) in &other.audio {
             *self.audio.entry(format.clone()).or_default() += count;
@@ -62,6 +76,12 @@ impl Media {
     }
 }
 
+/// Lists the media of the presentation at `path`.
+///
+/// # Errors
+///
+/// The error kind when the file cannot be opened, or the reason given by the `zip`
+/// crate when it is not a valid ZIP archive (a renamed file, a damaged copy…).
 pub fn inspect(path: &Path) -> Result<Media, String> {
     // Error kind rather than the OS message, which Windows writes in its own language.
     let file = File::open(path).map_err(|e| e.kind().to_string())?;

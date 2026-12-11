@@ -1,4 +1,9 @@
 //! Main window: aircraft model, output directory, list of files.
+//!
+//! Built with winsafe, a thin wrapper over native Win32 controls. Positions and
+//! sizes are given at 100 % display scale and converted with `gui::dpi`, so that the
+//! window keeps its proportions at 125, 150 or 200 %. The layout follows the mockup
+//! in `docs/mockups/Main.dc.html`.
 
 use std::path::Path;
 use std::rc::Rc;
@@ -8,12 +13,19 @@ use winsafe::{self as w, co, gui, prelude::*};
 use crate::files::{self, Mode};
 use crate::{config, results_window};
 
+/// Title of the main window and of the message boxes.
 pub const TITLE: &str = "Copy-Lot";
 
-// Resource IDs declared in app.rc.
+/// Icon resource ID, declared in `app.rc`.
 const ICON_ID: u16 = 1;
 
 /// Akkodis logo bitmap matching the display scale (100, 125, 150 or 200 %).
+///
+/// Bitmaps 101 to 104 in `app.rc`, one per scale, drawn by `tools/make-assets.ps1`:
+/// a static control shows a bitmap at its own size, so a single bitmap would be
+/// blurred or tiny at other scales. `gui::dpi_x(100)` is the current scale in
+/// percent; the thresholds sit halfway between two bitmaps. The returned `#<id>`
+/// text is how a static control names a resource.
 fn logo_resource() -> String {
     let id = match gui::dpi_x(100) {
         ..=112 => 101,
@@ -24,6 +36,8 @@ fn logo_resource() -> String {
     format!("#{id}")
 }
 
+/// Opens the main window and runs until it is closed. Any unexpected error is shown
+/// in a message box rather than lost, since there is no console.
 pub fn run() {
     if let Err(err) = try_run() {
         w::HWND::NULL
@@ -32,6 +46,8 @@ pub fn run() {
     }
 }
 
+/// Reads the configuration, then runs the window. An invalid `copy-lot.ini` is shown
+/// and ends the application: without sources there is nothing to do.
 fn try_run() -> w::AnyResult<()> {
     // Required by the folder picker (COM).
     let _com = w::CoInitializeEx(co::COINIT::APARTMENTTHREADED | co::COINIT::DISABLE_OLE1DDE)?;
@@ -47,20 +63,29 @@ fn try_run() -> w::AnyResult<()> {
     Ok(())
 }
 
+/// The window and its controls. winsafe controls are cheap handles, so the struct
+/// is cloned into each event handler.
 #[derive(Clone)]
 struct MainWindow {
     wnd: gui::WindowMain,
+    /// Aircraft models, in the order of `copy-lot.ini`.
     model: gui::ComboBox,
+    /// Output directory, typed or chosen with Browse….
     output: gui::Edit,
     browse: gui::Button,
+    /// The pasted list of names.
     file_list: gui::Edit,
     analyze: gui::Button,
     retrieve: gui::Button,
+    /// Logo and text labels: never read, kept so that they live as long as the window.
     _labels: Rc<Vec<gui::Label>>,
+    /// Sources from `copy-lot.ini`; index `i` matches item `i` of the model list.
     sources: Rc<Vec<config::Source>>,
 }
 
 impl MainWindow {
+    /// Creates the controls; winsafe creates the actual Win32 windows when the main
+    /// window opens.
     fn new(sources: Vec<config::Source>) -> Self {
         let wnd = gui::WindowMain::new(gui::WindowMainOpts {
             title: TITLE,
@@ -183,6 +208,7 @@ impl MainWindow {
         window
     }
 
+    /// Connects the controls to their handlers.
     fn events(&self) {
         let this = self.clone();
         self.browse.on().bn_clicked(move || this.choose_output());
@@ -200,6 +226,9 @@ impl MainWindow {
         self.retrieve.on().bn_clicked(move || this.process(Mode::Retrieve));
     }
 
+    /// Runs Analyze or Retrieve sources: checks the input in the order the user fills
+    /// it in, stops at the first problem with a message, then shows the results.
+    /// Nothing is read from the directories before the list and the paths are valid.
     fn process(&self, mode: Mode) -> w::AnyResult<()> {
         let names = files::prepare(&text_of(&self.file_list)?);
         if names.is_empty() {
@@ -232,17 +261,21 @@ impl MainWindow {
         results_window::show(&self.wnd, lines)
     }
 
+    /// Shows a warning box over the main window.
     fn warn(&self, message: &str) -> w::AnyResult<()> {
         self.wnd.hwnd().MessageBox(message, TITLE, co::MB::ICONWARNING)?;
         Ok(())
     }
 
+    /// Browse…: the Windows folder picker, which writes the chosen folder into the
+    /// output field. Cancelling leaves the field as it was.
     fn choose_output(&self) -> w::AnyResult<()> {
         let dialog = w::CoCreateInstance::<w::IFileOpenDialog>(
             &co::CLSID::FileOpenDialog,
             None::<&w::IUnknown>,
             co::CLSCTX::INPROC_SERVER,
         )?;
+        // Folders only, and only real file system paths (no Libraries, no Phone).
         dialog.SetOptions(dialog.GetOptions()? | co::FOS::PICKFOLDERS | co::FOS::FORCEFILESYSTEM)?;
         dialog.SetTitle("Output directory")?;
         if dialog.Show(self.wnd.hwnd())? {

@@ -1,5 +1,19 @@
 //! The list of files to retrieve: cleaning, directory checks, analysis and copy.
-//! Source files are only read; the analysis writes nothing; the copy never overwrites.
+//!
+//! Safety rules, which every function here keeps:
+//!
+//! - source files are only opened for reading;
+//! - the analysis ([`Mode::Analyze`]) writes nothing;
+//! - the copy ([`Mode::Retrieve`]) never overwrites a file in the output directory;
+//! - a name that could point outside the source directory is refused
+//!   ([`is_valid_name`]).
+//!
+//! The order of a run, driven by the main window: [`prepare`] the list, check the
+//! directories ([`check_source`], [`check_output`], and [`check_writable`] for a
+//! copy), then [`process`] each name.
+//!
+//! Messages are in English and use error kinds rather than OS messages, which
+//! Windows writes in its own language.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind};
@@ -7,8 +21,10 @@ use std::path::Path;
 
 use crate::media::{self, Media};
 
+/// Extension added to each name of the list: the user types names without it.
 pub const EXTENSION: &str = "pptx";
 
+/// What a run does with each file: the two buttons of the main window.
 #[derive(Clone, Copy)]
 pub enum Mode {
     /// Same checks as the copy, without writing anything.
@@ -17,18 +33,25 @@ pub enum Mode {
     Retrieve,
 }
 
+/// Outcome for one file, shown in the Status column of the results.
 #[derive(Debug, PartialEq)]
 pub enum Status {
+    /// Copy: the file was copied to the output directory.
     Copied,
     /// Analysis: the file would be copied; nothing was done.
     Copyable,
+    /// A file with this name is already in the output directory; it is left as is.
     AlreadyPresent,
+    /// No such file in the source directory.
     NotFound,
+    /// The name contains a character not allowed in a file name (see [`is_valid_name`]).
     InvalidName,
+    /// Any other failure, with the error kind (`permission denied`…).
     Error(String),
 }
 
 impl Status {
+    /// Text of the Status column.
     pub fn label(&self) -> String {
         match self {
             Status::Copied => "Copied".to_string(),
@@ -41,15 +64,21 @@ impl Status {
     }
 }
 
+/// One row of the results: a name of the list and what happened to it.
 pub struct Line {
     /// The name as typed, without extension.
     pub name: String,
+    /// Outcome of the analysis or the copy.
     pub status: Status,
-    /// Media of the source file; `None` when the file was not found.
+    /// Media of the source file; `None` when the file was not found or its name is
+    /// invalid; `Some(Err(reason))` when the file is not a readable presentation.
     pub media: Option<Result<Media, String>>,
 }
 
 /// One name per line: spaces trimmed, empty lines ignored, no duplicates, sorted.
+///
+/// The text is usually an Excel column pasted into the list: lines end with `\r\n`
+/// and cells may carry stray spaces. An empty result means there is nothing to do.
 pub fn prepare(text: &str) -> Vec<String> {
     let mut names: Vec<String> = text
         .lines()
@@ -63,6 +92,10 @@ pub fn prepare(text: &str) -> Vec<String> {
 }
 
 /// Rejects any name that could point outside the source directory.
+///
+/// Path separators, `.` and `..` would let a name such as `..\secret` reach another
+/// folder; the other characters refused are those Windows does not allow in a file
+/// name, and control characters.
 pub fn is_valid_name(name: &str) -> bool {
     name != "."
         && name != ".."
@@ -72,6 +105,12 @@ pub fn is_valid_name(name: &str) -> bool {
 }
 
 /// Checks that the source directory exists and can be read.
+///
+/// # Errors
+///
+/// "The source directory does not exist", "You are not allowed to read the source
+/// directory", or "Cannot access" with the error kind (a share that cannot be
+/// reached, for instance).
 pub fn check_source(dir: &Path) -> Result<(), String> {
     check_exists(dir, "source")?;
     match fs::read_dir(dir) {
@@ -85,12 +124,27 @@ pub fn check_source(dir: &Path) -> Result<(), String> {
 }
 
 /// Checks that the output directory exists.
+///
+/// # Errors
+///
+/// "The output directory does not exist" (also when the path is a file), or
+/// "Cannot access" with the error kind.
 pub fn check_output(dir: &Path) -> Result<(), String> {
     check_exists(dir, "output")
 }
 
 /// Checks that files can be created in the output directory, with a probe file
-/// deleted at once: on Windows, trying is the only reliable test.
+/// deleted at once: on Windows, trying is the only reliable test (access rights
+/// combine ACLs, inheritance and share permissions).
+///
+/// Called before a copy only, so that a refused write stops the run with one clear
+/// message instead of an error on every file. The probe name carries the process id,
+/// so that two Copy-Lot running at once do not collide.
+///
+/// # Errors
+///
+/// "You are not allowed to write to the output directory", or "Cannot access" with
+/// the error kind.
 pub fn check_writable(dir: &Path) -> Result<(), String> {
     let probe = dir.join(format!(".copy-lot-{}.tmp", std::process::id()));
     match OpenOptions::new().write(true).create_new(true).open(&probe) {
@@ -111,6 +165,8 @@ pub fn check_writable(dir: &Path) -> Result<(), String> {
     }
 }
 
+/// Checks that `dir` is an existing directory; `role` ("source", "output") names it
+/// in the message.
 fn check_exists(dir: &Path, role: &str) -> Result<(), String> {
     match fs::metadata(dir) {
         Ok(meta) if meta.is_dir() => Ok(()),
@@ -120,15 +176,22 @@ fn check_exists(dir: &Path, role: &str) -> Result<(), String> {
     }
 }
 
+/// Message for a missing directory.
 fn does_not_exist(dir: &Path, role: &str) -> String {
     format!("The {role} directory does not exist: {}", dir.display())
 }
 
-// Error kinds rather than OS messages, which Windows writes in its own language.
+/// Message for any other failure on a directory. Error kinds rather than OS
+/// messages, which Windows writes in its own language.
 fn cannot_access(dir: &Path, kind: ErrorKind) -> String {
     format!("Cannot access {}: {kind}", dir.display())
 }
 
+/// Analyzes or copies each name of the list, in order, and lists the media of each
+/// file found in the source.
+///
+/// The directories must have been checked first. A failure on one file is recorded
+/// in its [`Line`] and does not stop the others.
 pub fn process(names: &[String], source: &Path, output: &Path, mode: Mode) -> Vec<Line> {
     names
         .iter()
@@ -137,6 +200,7 @@ pub fn process(names: &[String], source: &Path, output: &Path, mode: Mode) -> Ve
                 Mode::Analyze => check(name, source, output),
                 Mode::Retrieve => copy(name, source, output),
             };
+            // Media are read from the source, also for a file already in the output.
             let media = match status {
                 Status::Copied | Status::Copyable | Status::AlreadyPresent => {
                     Some(media::inspect(&source.join(format!("{name}.{EXTENSION}"))))
@@ -153,6 +217,9 @@ pub fn process(names: &[String], source: &Path, output: &Path, mode: Mode) -> Ve
 }
 
 /// Looks for `<name>.pptx` in the source and in the output, without writing anything.
+///
+/// Returns the status the copy would give: [`Status::Copyable`] instead of
+/// [`Status::Copied`].
 pub fn check(name: &str, source: &Path, output: &Path) -> Status {
     if !is_valid_name(name) {
         return Status::InvalidName;
@@ -160,6 +227,7 @@ pub fn check(name: &str, source: &Path, output: &Path) -> Status {
     let file = format!("{name}.{EXTENSION}");
     match fs::metadata(source.join(&file)) {
         Ok(meta) if meta.is_file() => {}
+        // A folder named like the file is not the presentation.
         Ok(_) => return Status::NotFound,
         Err(e) if e.kind() == ErrorKind::NotFound => return Status::NotFound,
         Err(e) => return Status::Error(e.kind().to_string()),
@@ -173,11 +241,17 @@ pub fn check(name: &str, source: &Path, output: &Path) -> Status {
 
 /// Copies `<name>.pptx` from `source` to `output`. The output file is opened in
 /// "create only" mode: an existing file is never overwritten.
+///
+/// Opening in "create only" mode, rather than checking first and then writing,
+/// leaves no gap in which another program could create the file. It also protects
+/// the sources when the output directory is the source directory: the file exists,
+/// so nothing is written.
 pub fn copy(name: &str, source: &Path, output: &Path) -> Status {
     if !is_valid_name(name) {
         return Status::InvalidName;
     }
     let file = format!("{name}.{EXTENSION}");
+    // `File::open` opens for reading only.
     let mut reader = match File::open(source.join(&file)) {
         Ok(f) => f,
         Err(e) if e.kind() == ErrorKind::NotFound => return Status::NotFound,
@@ -189,6 +263,8 @@ pub fn copy(name: &str, source: &Path, output: &Path) -> Status {
         Err(e) if e.kind() == ErrorKind::AlreadyExists => return Status::AlreadyPresent,
         Err(e) => return Status::Error(e.kind().to_string()),
     };
+    // `sync_all` makes sure the data reached the disk (or the share) before the
+    // file is reported as copied.
     match io::copy(&mut reader, &mut writer).and_then(|_| writer.sync_all()) {
         Ok(()) => Status::Copied,
         Err(e) => {
@@ -205,6 +281,8 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
+    /// A new empty directory in the system temporary directory; the process id keeps
+    /// parallel test runs apart.
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("copy-lot-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

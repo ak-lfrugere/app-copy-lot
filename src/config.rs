@@ -1,16 +1,35 @@
 //! Reads `copy-lot.ini`: one source directory per aircraft model.
+//!
+//! The file sits next to `copy-lot.exe`, so that each workstation, or each copy of
+//! the application on a shared drive, carries its own list of sources:
+//!
+//! ```ini
+//! [sources]
+//! H160 = \\server\share\manuals\H160
+//! ```
+//!
+//! Every error is returned as a message ready to show the user, in English.
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
+/// Name of the configuration file, looked for in the folder of the executable.
 pub const FILE_NAME: &str = "copy-lot.ini";
 
+/// One `Model = directory` line of the `[sources]` section.
 pub struct Source {
+    /// Aircraft model, as shown in the Model list (`H160`, `Super Puma`…).
     pub model: String,
+    /// Directory holding the `.pptx` files of this model; often a network share.
     pub directory: PathBuf,
 }
 
 /// Reads `copy-lot.ini`, located next to the executable.
+///
+/// # Errors
+///
+/// A message naming the file when it is missing (with a hint to start from
+/// `copy-lot.ini.example`), not saved as UTF-8, unreadable, or rejected by [`parse`].
 pub fn load() -> Result<Vec<Source>, String> {
     // Error kinds rather than OS messages, which Windows writes in its own language.
     let path = std::env::current_exe()
@@ -28,9 +47,19 @@ pub fn load() -> Result<Vec<Source>, String> {
 }
 
 /// Parses the file content: `Model = directory` lines of the `[sources]` section,
-/// `;` or `#` comments. The line order is kept.
+/// `;` or `#` comments. The line order is kept: it is the order of the Model list.
+///
+/// Other sections are ignored, so that the file can grow without breaking older
+/// versions. Section names are case-insensitive; a UTF-8 byte order mark, as written
+/// by Notepad, is skipped.
+///
+/// # Errors
+///
+/// A message with the line number for a line without `=`, an empty model or
+/// directory, or a model listed twice; and a message when no source is found.
 pub fn parse(text: &str) -> Result<Vec<Source>, String> {
     let mut sources: Vec<Source> = Vec::new();
+    // True between `[sources]` and the next section header.
     let mut in_sources = false;
     for (index, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
         let number = index + 1;
@@ -45,6 +74,7 @@ pub fn parse(text: &str) -> Result<Vec<Source>, String> {
         if !in_sources {
             continue;
         }
+        // Split on the first `=` only: a directory may contain one.
         let Some((model, directory)) = line.split_once('=') else {
             return Err(format!(
                 "line {number}: \"{line}\" is not of the form Model = directory"

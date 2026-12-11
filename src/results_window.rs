@@ -1,4 +1,8 @@
 //! Results window: one row per file, coloured by status, and the media found.
+//!
+//! A modal window over the main window, following `docs/mockups/Results.dc.html`.
+//! The list view has no built-in row colours: they are set while each cell is drawn
+//! (custom draw).
 
 use std::rc::Rc;
 
@@ -7,14 +11,16 @@ use winsafe::{self as w, co, gui, prelude::*};
 use crate::files::{EXTENSION, Line, Status};
 use crate::media::Media;
 
+/// Text colours, dark enough to read on white.
 const BLACK: w::COLORREF = w::COLORREF::from_rgb(0x1a, 0x1a, 0x1a);
 const GREEN: w::COLORREF = w::COLORREF::from_rgb(0x10, 0x7c, 0x10);
 const ORANGE: w::COLORREF = w::COLORREF::from_rgb(0x9a, 0x5b, 0x00);
 const RED: w::COLORREF = w::COLORREF::from_rgb(0xc4, 0x2b, 0x1c);
 
-/// The Media column stays black.
+/// Index of the Media column, which stays black: the media do not depend on the status.
 const MEDIA_COLUMN: i32 = 1;
 
+/// Shows the results of a run and waits until the window is closed.
 pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
     let wnd = gui::WindowModal::new(gui::WindowModalOpts {
         title: "Results",
@@ -64,8 +70,10 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
         },
     );
 
+    // One colour per row, computed once; read by the custom draw handler.
     let colours: Rc<Vec<w::COLORREF>> = Rc::new(lines.iter().map(|l| colour(&l.status)).collect());
 
+    // Rows can only be added once the list view exists, when the window is created.
     let list2 = list.clone();
     wnd.on().wm_create(move |_| {
         for line in &lines {
@@ -79,6 +87,8 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
         Ok(0)
     });
 
+    // Custom draw: ask to be called for each row, then for each cell, and set the
+    // text colour of the cell.
     list.on().nm_custom_draw(move |draw| {
         let stage = draw.mcd.dwDrawStage;
         if stage == co::CDDS::PREPAINT {
@@ -107,6 +117,7 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
     wnd.show_modal(parent)
 }
 
+/// Green: copied or would be copied; orange: skipped; red: not found or failed.
 fn colour(status: &Status) -> w::COLORREF {
     match status {
         Status::Copied | Status::Copyable => GREEN,
@@ -115,6 +126,7 @@ fn colour(status: &Status) -> w::COLORREF {
     }
 }
 
+/// Text of the Media column: empty for a file not found, `—` for no media.
 fn media_text(line: &Line) -> String {
     match &line.media {
         None => String::new(),

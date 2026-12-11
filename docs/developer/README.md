@@ -34,6 +34,25 @@ The user interface (`src/main_window.rs`, `src/results_window.rs`) is only compi
 for Windows: tests cover the logic only. The tests in `src/files.rs` create their
 files in the system temporary directory and delete them afterwards.
 
+## Code documentation
+
+Each module starts with a `//!` comment giving its role and its rules; functions,
+types and fields carry `///` comments, with the error messages they return. Comments
+inside functions only explain why, where the code alone does not say it.
+
+To browse it, generate the documentation, Windows interface included:
+
+```powershell
+podman compose run --rm build cargo doc --no-deps --document-private-items --target x86_64-pc-windows-gnu
+```
+
+The pages are written to the `target` volume. To check that every link and code
+block in the comments is valid, as before each commit:
+
+```powershell
+podman compose run --rm -e RUSTDOCFLAGS="-D warnings" build cargo doc --no-deps --document-private-items --target x86_64-pc-windows-gnu
+```
+
 ## Code layout
 
 | File | Role |
