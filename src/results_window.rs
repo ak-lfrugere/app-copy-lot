@@ -1,15 +1,19 @@
-//! Results window: one row per file, coloured by status.
+//! Results window: one row per file, coloured by status, and the media found.
 
 use std::rc::Rc;
 
 use winsafe::{self as w, co, gui, prelude::*};
 
 use crate::files::{EXTENSION, Line, Status};
+use crate::media::Media;
 
 const BLACK: w::COLORREF = w::COLORREF::from_rgb(0x1a, 0x1a, 0x1a);
 const GREEN: w::COLORREF = w::COLORREF::from_rgb(0x10, 0x7c, 0x10);
 const ORANGE: w::COLORREF = w::COLORREF::from_rgb(0x9a, 0x5b, 0x00);
 const RED: w::COLORREF = w::COLORREF::from_rgb(0xc4, 0x2b, 0x1c);
+
+/// The Media column stays black.
+const MEDIA_COLUMN: i32 = 1;
 
 pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
     let wnd = gui::WindowModal::new(gui::WindowModalOpts {
@@ -22,7 +26,29 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
         gui::ListViewOpts {
             position: gui::dpi(20, 16),
             size: gui::dpi(520, 280),
-            columns: &[("File", gui::dpi_x(300)), ("Status", gui::dpi_x(200))],
+            columns: &[
+                ("File", gui::dpi_x(220)),
+                ("Media", gui::dpi_x(130)),
+                ("Status", gui::dpi_x(160)),
+            ],
+            ..Default::default()
+        },
+    );
+    let mut total = Media::default();
+    for line in &lines {
+        if let Some(Ok(media)) = &line.media {
+            total.add(media);
+        }
+    }
+    let summary = match total.label() {
+        label if label.is_empty() => "Media found: none".to_string(),
+        label => format!("Media found: {label}"),
+    };
+    let _summary = gui::Label::new(
+        &wnd,
+        gui::LabelOpts {
+            text: &summary,
+            position: gui::dpi(20, 322),
             ..Default::default()
         },
     );
@@ -44,8 +70,11 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
     wnd.on().wm_create(move |_| {
         for line in &lines {
             let file = format!("{}.{EXTENSION}", line.name);
+            let media = media_text(line);
             let status = line.status.label();
-            list2.items().add(&[file.as_str(), status.as_str()], None, ())?;
+            list2
+                .items()
+                .add(&[file.as_str(), media.as_str(), status.as_str()], None, ())?;
         }
         Ok(0)
     });
@@ -56,7 +85,14 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
             return Ok(co::CDRF::NOTIFYITEMDRAW);
         }
         if stage == co::CDDS::ITEMPREPAINT {
-            draw.clrText = colours.get(draw.mcd.dwItemSpec).copied().unwrap_or(BLACK);
+            return Ok(co::CDRF::NOTIFYSUBITEMDRAW);
+        }
+        if stage == (co::CDDS::ITEMPREPAINT | co::CDDS::SUBITEM) {
+            draw.clrText = if draw.iSubItem == MEDIA_COLUMN {
+                BLACK
+            } else {
+                colours.get(draw.mcd.dwItemSpec).copied().unwrap_or(BLACK)
+            };
             return Ok(co::CDRF::NEWFONT);
         }
         Ok(co::CDRF::DODEFAULT)
@@ -76,5 +112,16 @@ fn colour(status: &Status) -> w::COLORREF {
         Status::Copyable => GREEN,
         Status::AlreadyPresent => ORANGE,
         Status::NotFound | Status::InvalidName | Status::Error(_) => RED,
+    }
+}
+
+fn media_text(line: &Line) -> String {
+    match &line.media {
+        None => String::new(),
+        Some(Err(_)) => "Cannot read".to_string(),
+        Some(Ok(media)) => match media.label() {
+            label if label.is_empty() => "—".to_string(),
+            label => label,
+        },
     }
 }

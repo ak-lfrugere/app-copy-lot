@@ -5,6 +5,10 @@ edition = "2024"
 license-file = "LICENSE"
 publish = false
 
+[dependencies]
+# Reads the list of names in a .pptx (a ZIP archive) without extracting it.
+zip = { version = "9", default-features = false }
+
 # Native Win32 controls; Windows only, so that `cargo test` runs on Linux.
 [target.'cfg(windows)'.dependencies]
 winsafe = { version = "0.0.29", features = ["gui", "shell"] }

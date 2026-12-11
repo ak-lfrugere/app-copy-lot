@@ -5,6 +5,7 @@
 
 mod config;
 mod files;
+mod media;
 #[cfg(windows)]
 mod main_window;
 #[cfg(windows)]

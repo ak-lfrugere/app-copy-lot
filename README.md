@@ -28,6 +28,12 @@ it contains.
    | Not found | red | No such file in the source directory |
    | Invalid name | red | The name contains a character not allowed in a file name |
 
+   For each file found in the source directory, the **Media** column lists the audio
+   and video it contains: audio by format (`2 MP3, 1 WAV`), videos together
+   (`1 video`). `—` means no media; `Cannot read` means the file is not a valid
+   presentation. The total for the whole list is shown under the table. Images are
+   not counted.
+
 Copy-Lot stops with a message, before checking any file, when the list is empty
 after cleaning ("Nothing to analyze."), when no model or output directory is
 chosen, or when the source or output directory does not exist or cannot be read.

@@ -41,16 +41,20 @@ files in the system temporary directory and delete them afterwards.
 | `src/main.rs` | Entry point; no console window (`windows_subsystem = "windows"`) |
 | `src/config.rs` | Reads and checks `copy-lot.ini` |
 | `src/files.rs` | Cleans the list of files, checks the directories, analyzes each file (read only) |
+| `src/media.rs` | Lists the audio and video embedded in a `.pptx` (its `ppt/media/` folder) |
 | `src/main_window.rs` | Main window |
-| `src/results_window.rs` | Results window, one coloured row per file |
+| `src/results_window.rs` | Results window, one coloured row per file, with its media and the total |
 | `app.manifest`, `app.rc`, `build.rs` | Resources embedded in the executable: manifest (modern controls, no elevation), icon, logo |
 | `assets/` | Application icon (`copy-lot.ico`), Akkodis logo bitmaps (`logo-<scale>.bmp`) and their source (`akkodis-wordmark.png`) |
 | `tools/make-assets.ps1` | Regenerates the icon and the logo bitmaps |
 
 - The interface uses [winsafe](https://crates.io/crates/winsafe), a thin wrapper over
-  native Win32 controls: no runtime to ship and a small executable (about 500 KB,
-  half of it the logo bitmaps),
+  native Win32 controls: no runtime to ship and a small executable (about 650 KB:
+  a quarter of it the logo bitmaps, a fifth the `zip` crate),
   where a cross-platform GUI library weighed over 20 MB.
+- A `.pptx` is a ZIP archive. The [zip](https://crates.io/crates/zip) crate, without
+  its default features, reads the list of names in the archive: nothing is extracted
+  or decompressed, and the source file is opened read only.
 - Every message shown by the application is in English. OS error messages are
   replaced by the error kind, because Windows writes them in its own language.
 - Read the text of an edit control with `text_of()` in `src/main_window.rs`, not

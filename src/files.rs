@@ -5,6 +5,8 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use crate::media::{self, Media};
+
 pub const EXTENSION: &str = "pptx";
 
 #[derive(Debug, PartialEq)]
@@ -33,6 +35,8 @@ pub struct Line {
     /// The name as typed, without extension.
     pub name: String,
     pub status: Status,
+    /// Media of the source file; `None` when the file was not found.
+    pub media: Option<Result<Media, String>>,
 }
 
 /// One name per line: spaces trimmed, empty lines ignored, no duplicates, sorted.
@@ -96,9 +100,19 @@ fn cannot_access(dir: &Path, kind: ErrorKind) -> String {
 pub fn analyze(names: &[String], source: &Path, output: &Path) -> Vec<Line> {
     names
         .iter()
-        .map(|name| Line {
-            name: name.clone(),
-            status: check(name, source, output),
+        .map(|name| {
+            let status = check(name, source, output);
+            let media = match status {
+                Status::Copyable | Status::AlreadyPresent => {
+                    Some(media::inspect(&source.join(format!("{name}.{EXTENSION}"))))
+                }
+                _ => None,
+            };
+            Line {
+                name: name.clone(),
+                status,
+                media,
+            }
         })
         .collect()
 }
@@ -186,6 +200,10 @@ mod tests {
             [&Status::InvalidName, &Status::Copyable, &Status::AlreadyPresent, &Status::NotFound]
         );
         assert_eq!(Status::Copyable.label(), "-");
+        // Media are read for files found in the source only; these are not archives.
+        let media: Vec<bool> = lines.iter().map(|l| matches!(l.media, Some(Err(_)))).collect();
+        assert_eq!(media, [false, true, true, false]);
+        assert!(lines[0].media.is_none() && lines[3].media.is_none());
         // Nothing was copied or changed.
         assert!(!output.join("A.pptx").exists());
         assert_eq!(fs::read(output.join("B.pptx")).unwrap(), b"already here");
