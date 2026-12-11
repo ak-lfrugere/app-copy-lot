@@ -1,0 +1,80 @@
+//! Results window: one row per file, coloured by status.
+
+use std::rc::Rc;
+
+use winsafe::{self as w, co, gui, prelude::*};
+
+use crate::files::{EXTENSION, Line, Status};
+
+const BLACK: w::COLORREF = w::COLORREF::from_rgb(0x1a, 0x1a, 0x1a);
+const GREEN: w::COLORREF = w::COLORREF::from_rgb(0x10, 0x7c, 0x10);
+const ORANGE: w::COLORREF = w::COLORREF::from_rgb(0x9a, 0x5b, 0x00);
+const RED: w::COLORREF = w::COLORREF::from_rgb(0xc4, 0x2b, 0x1c);
+
+pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
+    let wnd = gui::WindowModal::new(gui::WindowModalOpts {
+        title: "Results",
+        size: gui::dpi(560, 380),
+        ..Default::default()
+    });
+    let list = gui::ListView::<()>::new(
+        &wnd,
+        gui::ListViewOpts {
+            position: gui::dpi(20, 16),
+            size: gui::dpi(520, 280),
+            columns: &[("File", gui::dpi_x(300)), ("Status", gui::dpi_x(200))],
+            ..Default::default()
+        },
+    );
+    let close = gui::Button::new(
+        &wnd,
+        gui::ButtonOpts {
+            text: "Close",
+            position: gui::dpi(440, 314),
+            width: gui::dpi_x(100),
+            height: gui::dpi_y(30),
+            control_style: co::BS::DEFPUSHBUTTON,
+            ..Default::default()
+        },
+    );
+
+    let colours: Rc<Vec<w::COLORREF>> = Rc::new(lines.iter().map(|l| colour(&l.status)).collect());
+
+    let list2 = list.clone();
+    wnd.on().wm_create(move |_| {
+        for line in &lines {
+            let file = format!("{}.{EXTENSION}", line.name);
+            let status = line.status.label();
+            list2.items().add(&[file.as_str(), status.as_str()], None, ())?;
+        }
+        Ok(0)
+    });
+
+    list.on().nm_custom_draw(move |draw| {
+        let stage = draw.mcd.dwDrawStage;
+        if stage == co::CDDS::PREPAINT {
+            return Ok(co::CDRF::NOTIFYITEMDRAW);
+        }
+        if stage == co::CDDS::ITEMPREPAINT {
+            draw.clrText = colours.get(draw.mcd.dwItemSpec).copied().unwrap_or(BLACK);
+            return Ok(co::CDRF::NEWFONT);
+        }
+        Ok(co::CDRF::DODEFAULT)
+    });
+
+    let wnd2 = wnd.clone();
+    close.on().bn_clicked(move || {
+        wnd2.close();
+        Ok(())
+    });
+
+    wnd.show_modal(parent)
+}
+
+fn colour(status: &Status) -> w::COLORREF {
+    match status {
+        Status::Copyable => GREEN,
+        Status::AlreadyPresent => ORANGE,
+        Status::NotFound | Status::InvalidName | Status::Error(_) => RED,
+    }
+}

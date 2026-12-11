@@ -1,10 +1,11 @@
 //! Main window: aircraft model, output directory, list of files.
 
+use std::path::Path;
 use std::rc::Rc;
 
 use winsafe::{self as w, co, gui, prelude::*};
 
-use crate::config;
+use crate::{config, files, results_window};
 
 pub const TITLE: &str = "Copy-Lot";
 
@@ -40,7 +41,7 @@ fn try_run() -> w::AnyResult<()> {
             return Ok(());
         }
     };
-    let window = MainWindow::new(&sources);
+    let window = MainWindow::new(sources);
     window.wnd.run_main(None)?;
     Ok(())
 }
@@ -48,17 +49,18 @@ fn try_run() -> w::AnyResult<()> {
 #[derive(Clone)]
 struct MainWindow {
     wnd: gui::WindowMain,
-    _model: gui::ComboBox,
+    model: gui::ComboBox,
     output: gui::Edit,
     browse: gui::Button,
-    _file_list: gui::Edit,
-    _analyze: gui::Button,
+    file_list: gui::Edit,
+    analyze: gui::Button,
     _retrieve: gui::Button,
     _labels: Rc<Vec<gui::Label>>,
+    sources: Rc<Vec<config::Source>>,
 }
 
 impl MainWindow {
-    fn new(sources: &[config::Source]) -> Self {
+    fn new(sources: Vec<config::Source>) -> Self {
         let wnd = gui::WindowMain::new(gui::WindowMainOpts {
             title: TITLE,
             class_icon: gui::Icon::Id(ICON_ID),
@@ -139,7 +141,7 @@ impl MainWindow {
                 ..Default::default()
             },
         );
-        // Disabled until the analysis and the copy are implemented.
+        // Analyze is enabled once the list has content; Retrieve waits for the copy.
         let disabled =
             co::WS::CHILD | co::WS::GROUP | co::WS::TABSTOP | co::WS::VISIBLE | co::WS::DISABLED;
         let analyze = gui::Button::new(
@@ -167,13 +169,14 @@ impl MainWindow {
 
         let window = Self {
             wnd,
-            _model: model,
+            model,
             output,
             browse,
-            _file_list: file_list,
-            _analyze: analyze,
+            file_list,
+            analyze,
             _retrieve: retrieve,
             _labels: Rc::new(labels),
+            sources: Rc::new(sources),
         };
         window.events();
         window
@@ -182,6 +185,42 @@ impl MainWindow {
     fn events(&self) {
         let this = self.clone();
         self.browse.on().bn_clicked(move || this.choose_output());
+        // Any character, even a space, enables Analyze; the list is cleaned on click.
+        let this = self.clone();
+        self.file_list.on().en_change(move || {
+            let has_text = !text_of(&this.file_list)?.is_empty();
+            this.analyze.hwnd().EnableWindow(has_text);
+            Ok(())
+        });
+        let this = self.clone();
+        self.analyze.on().bn_clicked(move || this.run_analysis());
+    }
+
+    fn run_analysis(&self) -> w::AnyResult<()> {
+        let names = files::prepare(&text_of(&self.file_list)?);
+        if names.is_empty() {
+            return self.warn("Nothing to analyze.");
+        }
+        let Some(index) = self.model.items().selected_index() else {
+            return self.warn("Choose a model.");
+        };
+        let source = &self.sources[index as usize].directory;
+        let output_text = text_of(&self.output)?;
+        let output_text = output_text.trim();
+        if output_text.is_empty() {
+            return self.warn("Choose an output directory.");
+        }
+        let output = Path::new(output_text);
+        if let Err(message) = files::check_source(source).and_then(|()| files::check_output(output)) {
+            return self.warn(&message);
+        }
+        let lines = files::analyze(&names, source, output);
+        results_window::show(&self.wnd, lines)
+    }
+
+    fn warn(&self, message: &str) -> w::AnyResult<()> {
+        self.wnd.hwnd().MessageBox(message, TITLE, co::MB::ICONWARNING)?;
+        Ok(())
     }
 
     fn choose_output(&self) -> w::AnyResult<()> {
@@ -200,4 +239,11 @@ impl MainWindow {
         }
         Ok(())
     }
+}
+
+/// Text of an edit control. winsafe reads an empty text as an error when an earlier
+/// call left an error code behind, so the code is cleared first.
+fn text_of(edit: &gui::Edit) -> w::SysResult<String> {
+    w::SetLastError(co::ERROR::SUCCESS);
+    edit.hwnd().GetWindowText()
 }

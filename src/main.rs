@@ -4,8 +4,11 @@
 #![cfg_attr(not(windows), allow(dead_code))]
 
 mod config;
+mod files;
 #[cfg(windows)]
 mod main_window;
+#[cfg(windows)]
+mod results_window;
 
 #[cfg(windows)]
 fn main() {

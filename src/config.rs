@@ -7,8 +7,6 @@ pub const FILE_NAME: &str = "copy-lot.ini";
 
 pub struct Source {
     pub model: String,
-    // Read by the analysis, added in a later step.
-    #[allow(dead_code)]
     pub directory: PathBuf,
 }
 

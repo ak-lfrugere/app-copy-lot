@@ -30,8 +30,9 @@ Tests run on Linux in the same container:
 podman compose run --rm build cargo test
 ```
 
-The user interface (`src/main_window.rs`) is only compiled for Windows: tests cover the
-logic only.
+The user interface (`src/main_window.rs`, `src/results_window.rs`) is only compiled
+for Windows: tests cover the logic only. The tests in `src/files.rs` create their
+files in the system temporary directory and delete them afterwards.
 
 ## Code layout
 
@@ -39,7 +40,9 @@ logic only.
 |---|---|
 | `src/main.rs` | Entry point; no console window (`windows_subsystem = "windows"`) |
 | `src/config.rs` | Reads and checks `copy-lot.ini` |
+| `src/files.rs` | Cleans the list of files, checks the directories, analyzes each file (read only) |
 | `src/main_window.rs` | Main window |
+| `src/results_window.rs` | Results window, one coloured row per file |
 | `app.manifest`, `app.rc`, `build.rs` | Resources embedded in the executable: manifest (modern controls, no elevation), icon, logo |
 | `assets/` | Application icon (`copy-lot.ico`), Akkodis logo bitmaps (`logo-<scale>.bmp`) and their source (`akkodis-wordmark.png`) |
 | `tools/make-assets.ps1` | Regenerates the icon and the logo bitmaps |
@@ -50,6 +53,9 @@ logic only.
   where a cross-platform GUI library weighed over 20 MB.
 - Every message shown by the application is in English. OS error messages are
   replaced by the error kind, because Windows writes them in its own language.
+- Read the text of an edit control with `text_of()` in `src/main_window.rs`, not
+  winsafe's `text()`: winsafe reports an empty text as an error when an earlier
+  Windows call left an error code behind, and that error would close the window.
 
 ## Icon and logo
 

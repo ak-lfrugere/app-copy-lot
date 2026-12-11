@@ -16,9 +16,24 @@ it contains.
 1. Choose the aircraft model. The list comes from `copy-lot.ini` (see below).
 2. Choose the output directory: type it, or click **Browse…**.
 3. Paste the list of files to retrieve: one name per line, without `.pptx`.
+   **Analyze** becomes available as soon as the list is not empty.
+4. Click **Analyze** to check the list without copying anything. Spaces, empty lines
+   and duplicates are ignored. A results window then shows each file with its
+   status:
 
-**Analyze** and **Retrieve sources** are not available yet: they stay greyed out
-until the analysis and the copy are delivered.
+   | Status | Colour | Meaning |
+   |---|---|---|
+   | `-` | green | Found in the source directory; would be copied |
+   | Already present, skipped | orange | A file with this name is already in the output directory |
+   | Not found | red | No such file in the source directory |
+   | Invalid name | red | The name contains a character not allowed in a file name |
+
+Copy-Lot stops with a message, before checking any file, when the list is empty
+after cleaning ("Nothing to analyze."), when no model or output directory is
+chosen, or when the source or output directory does not exist or cannot be read.
+
+**Retrieve sources** is not available yet: it stays greyed out until the copy is
+delivered.
 
 ## Configuration: copy-lot.ini
 
