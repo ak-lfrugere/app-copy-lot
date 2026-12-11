@@ -9,6 +9,24 @@ file exists, copies it without ever modifying the sources or overwriting an
 existing file, then shows the result for each file and the media (audio, video)
 it contains.
 
+## Configuration: copy-lot.ini
+
+Copy-Lot reads `copy-lot.ini` from the folder of `copy-lot.exe`. Start from
+`copy-lot.ini.example`, delivered with the application: rename it to
+`copy-lot.ini` and set the paths.
+
+```ini
+[sources]
+H160 = \\server\share\manuals\H160
+H140 = \\server\share\manuals\H140
+```
+
+- One line per aircraft model, `Model = directory`, in the `[sources]` section. The
+  models appear in the list in the file order.
+- Lines starting with `;` or `#` are comments.
+- The file must be saved as UTF-8. Copy-Lot refuses a malformed line, an empty model
+  or directory, a model listed twice, or a file without any source.
+
 ## Building Copy-Lot
 
 See the [developer documentation](docs/developer/README.md).

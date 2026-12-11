@@ -1,0 +1,11 @@
+; Copy-Lot configuration: one source directory per aircraft model.
+;
+; Copy this file next to copy-lot.exe as "copy-lot.ini" and save it as UTF-8.
+; Format: Model = directory. The models appear in the list in this order.
+; Lines starting with ; or # are comments.
+
+[sources]
+H160 = \\server\share\manuals\H160
+H140 = \\server\share\manuals\H140
+H175 = \\server\share\manuals\H175
+Super Puma = \\server\share\manuals\Super Puma

@@ -13,10 +13,19 @@ podman compose build build
 podman compose run --rm build
 ```
 
-Output: `dist\copy-lot.exe`.
+Output: `dist\copy-lot.exe` and `dist\copy-lot.ini.example`, the sample
+configuration described in the README.
 
 - The crate registry cache and `target/` are kept in Podman volumes, so later builds
   are faster.
 - The `build` container cannot see `secrets/`: dependency build scripts run
   arbitrary code during compilation.
 - The release profile is tuned for size (`opt-level = "z"`, LTO, stripped symbols).
+
+## Tests
+
+Tests run on Linux in the same container:
+
+```powershell
+podman compose run --rm build cargo test
+```

@@ -1,7 +1,7 @@
 name: copy-lot
 
 services:
-  # Builds dist/copy-lot.exe.
+  # Builds dist/copy-lot.exe and copies the sample configuration next to it.
   build:
     image: localhost/copy-lot-builder:latest
     build: docker/builder
@@ -21,6 +21,7 @@ services:
         cargo build --release --target x86_64-pc-windows-gnu
         mkdir -p dist
         cp target/x86_64-pc-windows-gnu/release/copy-lot.exe dist/copy-lot.exe
+        cp copy-lot.ini.example dist/copy-lot.ini.example
 
 volumes:
   cargo-registry:
