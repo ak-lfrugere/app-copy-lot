@@ -5,7 +5,8 @@ use std::rc::Rc;
 
 use winsafe::{self as w, co, gui, prelude::*};
 
-use crate::{config, files, results_window};
+use crate::files::{self, Mode};
+use crate::{config, results_window};
 
 pub const TITLE: &str = "Copy-Lot";
 
@@ -54,7 +55,7 @@ struct MainWindow {
     browse: gui::Button,
     file_list: gui::Edit,
     analyze: gui::Button,
-    _retrieve: gui::Button,
+    retrieve: gui::Button,
     _labels: Rc<Vec<gui::Label>>,
     sources: Rc<Vec<config::Source>>,
 }
@@ -141,7 +142,7 @@ impl MainWindow {
                 ..Default::default()
             },
         );
-        // Analyze is enabled once the list has content; Retrieve waits for the copy.
+        // Both buttons are enabled once the list has content.
         let disabled =
             co::WS::CHILD | co::WS::GROUP | co::WS::TABSTOP | co::WS::VISIBLE | co::WS::DISABLED;
         let analyze = gui::Button::new(
@@ -174,7 +175,7 @@ impl MainWindow {
             browse,
             file_list,
             analyze,
-            _retrieve: retrieve,
+            retrieve,
             _labels: Rc::new(labels),
             sources: Rc::new(sources),
         };
@@ -185,21 +186,27 @@ impl MainWindow {
     fn events(&self) {
         let this = self.clone();
         self.browse.on().bn_clicked(move || this.choose_output());
-        // Any character, even a space, enables Analyze; the list is cleaned on click.
+        // Any character, even a space, enables the buttons; the list is cleaned on click.
         let this = self.clone();
         self.file_list.on().en_change(move || {
             let has_text = !text_of(&this.file_list)?.is_empty();
             this.analyze.hwnd().EnableWindow(has_text);
+            this.retrieve.hwnd().EnableWindow(has_text);
             Ok(())
         });
         let this = self.clone();
-        self.analyze.on().bn_clicked(move || this.run_analysis());
+        self.analyze.on().bn_clicked(move || this.process(Mode::Analyze));
+        let this = self.clone();
+        self.retrieve.on().bn_clicked(move || this.process(Mode::Retrieve));
     }
 
-    fn run_analysis(&self) -> w::AnyResult<()> {
+    fn process(&self, mode: Mode) -> w::AnyResult<()> {
         let names = files::prepare(&text_of(&self.file_list)?);
         if names.is_empty() {
-            return self.warn("Nothing to analyze.");
+            return self.warn(match mode {
+                Mode::Analyze => "Nothing to analyze.",
+                Mode::Retrieve => "Nothing to retrieve.",
+            });
         }
         let Some(index) = self.model.items().selected_index() else {
             return self.warn("Choose a model.");
@@ -211,10 +218,17 @@ impl MainWindow {
             return self.warn("Choose an output directory.");
         }
         let output = Path::new(output_text);
-        if let Err(message) = files::check_source(source).and_then(|()| files::check_output(output)) {
+        let checks = files::check_source(source)
+            .and_then(|()| files::check_output(output))
+            .and_then(|()| match mode {
+                // The analysis writes nothing, not even the probe file.
+                Mode::Analyze => Ok(()),
+                Mode::Retrieve => files::check_writable(output),
+            });
+        if let Err(message) = checks {
             return self.warn(&message);
         }
-        let lines = files::analyze(&names, source, output);
+        let lines = files::process(&names, source, output, mode);
         results_window::show(&self.wnd, lines)
     }
 

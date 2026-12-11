@@ -16,14 +16,16 @@ it contains.
 1. Choose the aircraft model. The list comes from `copy-lot.ini` (see below).
 2. Choose the output directory: type it, or click **Browse…**.
 3. Paste the list of files to retrieve: one name per line, without `.pptx`.
-   **Analyze** becomes available as soon as the list is not empty.
-4. Click **Analyze** to check the list without copying anything. Spaces, empty lines
-   and duplicates are ignored. A results window then shows each file with its
-   status:
+   **Analyze** and **Retrieve sources** become available as soon as the list is not
+   empty.
+4. Click **Analyze** to check the list without copying anything, or **Retrieve
+   sources** to copy the files. Spaces, empty lines and duplicates are ignored. A
+   results window then shows each file with its status:
 
    | Status | Colour | Meaning |
    |---|---|---|
-   | `-` | green | Found in the source directory; would be copied |
+   | Copied | green | Copied to the output directory (Retrieve sources) |
+   | `-` | green | Found in the source directory; would be copied (Analyze) |
    | Already present, skipped | orange | A file with this name is already in the output directory |
    | Not found | red | No such file in the source directory |
    | Invalid name | red | The name contains a character not allowed in a file name |
@@ -34,12 +36,15 @@ it contains.
    presentation. The total for the whole list is shown under the table. Images are
    not counted.
 
-Copy-Lot stops with a message, before checking any file, when the list is empty
-after cleaning ("Nothing to analyze."), when no model or output directory is
-chosen, or when the source or output directory does not exist or cannot be read.
+Copy-Lot never modifies the source files and never overwrites a file in the output
+directory: a file already there is skipped, so running the same list again only
+copies what is missing.
 
-**Retrieve sources** is not available yet: it stays greyed out until the copy is
-delivered.
+Copy-Lot stops with a message, before handling any file, when the list is empty
+after cleaning ("Nothing to analyze.", "Nothing to retrieve."), when no model or
+output directory is chosen, when the source or output directory does not exist,
+when the source directory cannot be read, or, for Retrieve sources, when you are
+not allowed to write to the output directory.
 
 ## Configuration: copy-lot.ini
 

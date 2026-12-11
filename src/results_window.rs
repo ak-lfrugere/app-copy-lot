@@ -109,7 +109,7 @@ pub fn show(parent: &impl GuiParent, lines: Vec<Line>) -> w::AnyResult<()> {
 
 fn colour(status: &Status) -> w::COLORREF {
     match status {
-        Status::Copyable => GREEN,
+        Status::Copied | Status::Copyable => GREEN,
         Status::AlreadyPresent => ORANGE,
         Status::NotFound | Status::InvalidName | Status::Error(_) => RED,
     }

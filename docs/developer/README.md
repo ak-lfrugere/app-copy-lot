@@ -40,7 +40,7 @@ files in the system temporary directory and delete them afterwards.
 |---|---|
 | `src/main.rs` | Entry point; no console window (`windows_subsystem = "windows"`) |
 | `src/config.rs` | Reads and checks `copy-lot.ini` |
-| `src/files.rs` | Cleans the list of files, checks the directories, analyzes each file (read only) |
+| `src/files.rs` | Cleans the list of files, checks the directories, analyzes or copies each file |
 | `src/media.rs` | Lists the audio and video embedded in a `.pptx` (its `ppt/media/` folder) |
 | `src/main_window.rs` | Main window |
 | `src/results_window.rs` | Results window, one coloured row per file, with its media and the total |
@@ -52,6 +52,13 @@ files in the system temporary directory and delete them afterwards.
   native Win32 controls: no runtime to ship and a small executable (about 650 KB:
   a quarter of it the logo bitmaps, a fifth the `zip` crate),
   where a cross-platform GUI library weighed over 20 MB.
+- The copy opens each output file in "create only" mode (`create_new`): an existing
+  file is never overwritten, even one created between the check and the copy. A copy
+  that fails halfway is deleted, so that it cannot pass for the right file later.
+- Before copying, Retrieve sources creates and deletes an empty probe file
+  (`.copy-lot-<process id>.tmp`) in the output directory: on Windows, trying to
+  write is the only reliable way to know whether writing is allowed. Analyze skips
+  this check, because it writes nothing.
 - A `.pptx` is a ZIP archive. The [zip](https://crates.io/crates/zip) crate, without
   its default features, reads the list of names in the archive: nothing is extracted
   or decompressed, and the source file is opened read only.
