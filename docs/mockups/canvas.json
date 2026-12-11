@@ -1,0 +1,20 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-11T15:20:00Z"},
+  "title": "Copy-Lot mockups",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 600, "h": 600, "title": "Main window", "is_interactive": true},
+    "Results.dc.html": {"x": 680, "y": 0, "w": 560, "h": 380, "title": "Results window", "is_interactive": true},
+    "Config.dc.html": {"x": 1320, "y": 0, "w": 600, "h": 230, "title": "copy-lot.ini (next to the .exe)"}
+  },
+  "order": ["Main.dc.html", "Results.dc.html", "Config.dc.html"],
+  "notes": {
+    "questions": {
+      "x": 1320, "y": 310, "w": 420, "fill": "teal",
+      "text": "Validated rules\n\n1. Names are typed without extension: the application adds .pptx.\n2. Search at the root of the source directory only, no subfolders. Source files are never modified.\n3. File already present in the output: skipped, and shown in orange.\n4. Empty lines and leading or trailing spaces are ignored.\n5. Each file found is inspected read-only: audio is counted by format (MP3, WAV…), videos are grouped. Summary at the bottom of the results.\n6. Analyze: same checks and same inspection, without copying anything; status \"-\" instead of \"Copied\"."
+    }
+  },
+  "designSystems": []
+}

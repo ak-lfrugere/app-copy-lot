@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>copy-lot.ini file</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#003e92}a:hover{color:#002a63}
+</style>
+</helmet>
+<div style="width: 600px; height: 230px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; color: #1a1a1a; background: #ffffff; border: 1px solid #8a8a8a">
+  <div style="height: 32px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding-left: 10px; background: #f3f3f3; border-bottom: 1px solid #e0e0e0">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="#5a5a5a"></path><path d="M5.5 7.5h5M5.5 10h5" stroke="#5a5a5a"></path></svg>
+    <span>copy-lot.ini</span>
+  </div>
+  <pre style="margin: 0; flex-grow: 1; padding: 14px 16px; font-family: Consolas, 'Cascadia Mono', monospace; font-size: 13px; line-height: 21px; white-space: pre; overflow: hidden; color: #1a1a1a">; Copy-Lot configuration: one source directory per aircraft model.
+; The models appear in the list in this order.
+[sources]
+H160 = \\server\share\manuals\H160
+H140 = \\server\share\manuals\H140
+H175 = \\server\share\manuals\H175
+Super Puma = \\server\share\manuals\Super Puma</pre>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":230}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

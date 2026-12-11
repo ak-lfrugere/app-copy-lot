@@ -1,0 +1,176 @@
+//! Main window: aircraft model, output directory, list of files.
+
+use std::rc::Rc;
+
+use winsafe::{self as w, co, gui, prelude::*};
+
+use crate::config;
+
+pub const TITLE: &str = "Copy-Lot";
+
+pub fn run() {
+    if let Err(err) = try_run() {
+        w::HWND::NULL
+            .MessageBox(&err.to_string(), TITLE, co::MB::ICONERROR)
+            .ok();
+    }
+}
+
+fn try_run() -> w::AnyResult<()> {
+    // Required by the folder picker (COM).
+    let _com = w::CoInitializeEx(co::COINIT::APARTMENTTHREADED | co::COINIT::DISABLE_OLE1DDE)?;
+    let sources = match config::load() {
+        Ok(sources) => sources,
+        Err(message) => {
+            w::HWND::NULL.MessageBox(&message, TITLE, co::MB::ICONERROR)?;
+            return Ok(());
+        }
+    };
+    let window = MainWindow::new(&sources);
+    window.wnd.run_main(None)?;
+    Ok(())
+}
+
+#[derive(Clone)]
+struct MainWindow {
+    wnd: gui::WindowMain,
+    _model: gui::ComboBox,
+    output: gui::Edit,
+    browse: gui::Button,
+    _file_list: gui::Edit,
+    _analyze: gui::Button,
+    _retrieve: gui::Button,
+    _labels: Rc<Vec<gui::Label>>,
+}
+
+impl MainWindow {
+    fn new(sources: &[config::Source]) -> Self {
+        let wnd = gui::WindowMain::new(gui::WindowMainOpts {
+            title: TITLE,
+            size: gui::dpi(600, 585),
+            ..Default::default()
+        });
+        let label = |text: &str, x: i32, y: i32| {
+            gui::Label::new(
+                &wnd,
+                gui::LabelOpts {
+                    text,
+                    position: gui::dpi(x, y),
+                    ..Default::default()
+                },
+            )
+        };
+        let labels = vec![
+            label("Model:", 20, 23),
+            label("Output directory:", 20, 59),
+            label(
+                "Files to retrieve (paste an Excel column here, one name per line, without .pptx):",
+                20,
+                96,
+            ),
+        ];
+        let models: Vec<&str> = sources.iter().map(|s| s.model.as_str()).collect();
+        let model = gui::ComboBox::new(
+            &wnd,
+            gui::ComboBoxOpts {
+                position: gui::dpi(170, 20),
+                width: gui::dpi_x(220),
+                items: &models,
+                selected_item: Some(0),
+                ..Default::default()
+            },
+        );
+        let output = gui::Edit::new(
+            &wnd,
+            gui::EditOpts {
+                position: gui::dpi(170, 56),
+                width: gui::dpi_x(300),
+                ..Default::default()
+            },
+        );
+        let browse = gui::Button::new(
+            &wnd,
+            gui::ButtonOpts {
+                text: "Browse…",
+                position: gui::dpi(478, 55),
+                width: gui::dpi_x(100),
+                ..Default::default()
+            },
+        );
+        let file_list = gui::Edit::new(
+            &wnd,
+            gui::EditOpts {
+                position: gui::dpi(20, 118),
+                width: gui::dpi_x(558),
+                height: gui::dpi_y(400),
+                control_style: co::ES::MULTILINE | co::ES::WANTRETURN | co::ES::AUTOVSCROLL,
+                window_style: co::WS::CHILD
+                    | co::WS::GROUP
+                    | co::WS::TABSTOP
+                    | co::WS::VISIBLE
+                    | co::WS::VSCROLL,
+                ..Default::default()
+            },
+        );
+        // Disabled until the analysis and the copy are implemented.
+        let disabled =
+            co::WS::CHILD | co::WS::GROUP | co::WS::TABSTOP | co::WS::VISIBLE | co::WS::DISABLED;
+        let analyze = gui::Button::new(
+            &wnd,
+            gui::ButtonOpts {
+                text: "Analyze",
+                position: gui::dpi(298, 532),
+                width: gui::dpi_x(100),
+                height: gui::dpi_y(30),
+                window_style: disabled,
+                ..Default::default()
+            },
+        );
+        let retrieve = gui::Button::new(
+            &wnd,
+            gui::ButtonOpts {
+                text: "Retrieve sources",
+                position: gui::dpi(408, 532),
+                width: gui::dpi_x(170),
+                height: gui::dpi_y(30),
+                window_style: disabled,
+                ..Default::default()
+            },
+        );
+
+        let window = Self {
+            wnd,
+            _model: model,
+            output,
+            browse,
+            _file_list: file_list,
+            _analyze: analyze,
+            _retrieve: retrieve,
+            _labels: Rc::new(labels),
+        };
+        window.events();
+        window
+    }
+
+    fn events(&self) {
+        let this = self.clone();
+        self.browse.on().bn_clicked(move || this.choose_output());
+    }
+
+    fn choose_output(&self) -> w::AnyResult<()> {
+        let dialog = w::CoCreateInstance::<w::IFileOpenDialog>(
+            &co::CLSID::FileOpenDialog,
+            None::<&w::IUnknown>,
+            co::CLSCTX::INPROC_SERVER,
+        )?;
+        dialog.SetOptions(dialog.GetOptions()? | co::FOS::PICKFOLDERS | co::FOS::FORCEFILESYSTEM)?;
+        dialog.SetTitle("Output directory")?;
+        if dialog.Show(self.wnd.hwnd())? {
+            let path = dialog
+                .GetResult()?
+                .GetDisplayName(co::SIGDN::FILESYSPATH)?;
+            self.output.set_text(&path)?;
+        }
+        Ok(())
+    }
+}

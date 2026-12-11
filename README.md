@@ -9,6 +9,15 @@ file exists, copies it without ever modifying the sources or overwriting an
 existing file, then shows the result for each file and the media (audio, video)
 it contains.
 
+## Usage
+
+1. Choose the aircraft model. The list comes from `copy-lot.ini` (see below).
+2. Choose the output directory: type it, or click **Browse…**.
+3. Paste the list of files to retrieve: one name per line, without `.pptx`.
+
+**Analyze** and **Retrieve sources** are not available yet: they stay greyed out
+until the analysis and the copy are delivered.
+
 ## Configuration: copy-lot.ini
 
 Copy-Lot reads `copy-lot.ini` from the folder of `copy-lot.exe`. Start from

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Results window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#003e92}a:hover{color:#002a63}
+.w-btn:hover{background:#e5f1fb;border-color:#0078d7}
+</style>
+</helmet>
+<div style="width: 560px; height: 380px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; color: #1a1a1a; background: #f0f0f0; border: 1px solid #8a8a8a">
+  <div style="height: 32px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding-left: 10px; background: #ffffff">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="#5a5a5a"></rect><path d="M1.5 5.5h13" stroke="#5a5a5a"></path></svg>
+    <span style="flex-grow: 1">Results</span>
+    <span style="width: 46px; height: 32px; display: flex; align-items: center; justify-content: center">
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8" stroke="#1a1a1a" stroke-width="1"></path></svg>
+    </span>
+  </div>
+
+  <div style="flex-grow: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px 20px">
+    <div style="flex-grow: 1; min-height: 0; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #828790">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) 130px 150px; height: 24px; align-items: center; border-bottom: 1px solid #e5e5e5">
+        <span style="padding-left: 8px; border-right: 1px solid #e5e5e5">File</span>
+        <span style="padding-left: 8px; border-right: 1px solid #e5e5e5">Media</span>
+        <span style="padding-left: 8px">Status</span>
+      </div>
+      <sc-for list="{{rows}}" as="row" hint-placeholder-count="6">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 130px 150px; height: 24px; align-items: center; color: {{row.color}}">
+          <span style="display: flex; align-items: center; gap: 6px; padding-left: 8px">
+            <sc-if value="{{row.ok}}" hint-placeholder-val="{{true}}">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"></circle><path d="M4 7.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.4"></path></svg>
+            </sc-if>
+            <sc-if value="{{row.present}}" hint-placeholder-val="{{false}}">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"></circle><path d="M7 3.8v4" fill="none" stroke="currentColor" stroke-width="1.4"></path><circle cx="7" cy="10" r="0.9" fill="currentColor"></circle></svg>
+            </sc-if>
+            <sc-if value="{{row.ko}}" hint-placeholder-val="{{false}}">
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"></circle><path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.4"></path></svg>
+            </sc-if>
+            {{row.name}}
+          </span>
+          <span style="padding-left: 8px; color: #1a1a1a">{{row.medias}}</span>
+          <span style="padding-left: 8px">{{row.status}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+      <span>Media found: 3 MP3, 2 videos</span>
+      <a href="Main.dc.html" class="w-btn" style="height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 22px; color: #1a1a1a; text-decoration: none; background: #e1e1e1; border: 2px solid #0078d7">Close</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const states = {
+      copie: { status: 'Copied', color: '#107c10' },
+      present: { status: 'Already present, skipped', color: '#9a5b00' },
+      absent: { status: 'Not found', color: '#c42b1c' },
+    };
+    const result = [
+      ['DOC-0003', 'copie', '2 MP3'], ['DOC-0007', 'present', '1 video'], ['DOC-0019', 'absent', ''],
+      ['DOC-0042', 'copie', '—'], ['DOC-0115', 'copie', '1 MP3, 1 video'], ['DOC-0230', 'absent', ''],
+    ];
+    const rows = result.map(([name, state, medias]) => ({
+      name: name + '.pptx',
+      medias,
+      ok: state === 'copie',
+      present: state === 'present',
+      ko: state === 'absent',
+      status: states[state].status,
+      color: states[state].color,
+    }));
+    return { rows };
+  }
+}
+</script>
+</body>
+</html>
