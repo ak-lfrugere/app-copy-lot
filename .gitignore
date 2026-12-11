@@ -1,0 +1,6 @@
+/target/
+/dist/
+# Code signing private key and password: never in git
+/secrets/
+# Previous version of the project, kept locally only
+/old/
