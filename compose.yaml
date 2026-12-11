@@ -1,0 +1,27 @@
+name: copy-lot
+
+services:
+  # Builds dist/copy-lot.exe.
+  build:
+    image: localhost/copy-lot-builder:latest
+    build: docker/builder
+    volumes:
+      - .:/work
+      - cargo-registry:/usr/local/cargo/registry
+      - target:/work/target
+    # Hides secrets/ from the build: dependency build scripts run arbitrary
+    # code. notmpcopyup (Podman option) stops Podman from copying the hidden
+    # folder's content into the tmpfs.
+    tmpfs:
+      - /work/secrets:notmpcopyup
+    command:
+      - sh
+      - -ec
+      - |
+        cargo build --release --target x86_64-pc-windows-gnu
+        mkdir -p dist
+        cp target/x86_64-pc-windows-gnu/release/copy-lot.exe dist/copy-lot.exe
+
+volumes:
+  cargo-registry:
+  target:
