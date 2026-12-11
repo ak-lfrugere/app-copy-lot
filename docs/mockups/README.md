@@ -11,4 +11,5 @@ to render.
 | `Config.dc.html` | `copy-lot.ini` sample |
 | `canvas.json` | Board layout and the validated rules |
 
-The Akkodis logo slot in the main window waits for the official logo file.
+The Akkodis logo in `Main.dc.html` is an image stored in the Claude Design canvas;
+the repository copy is in `assets/akkodis-wordmark.png`.

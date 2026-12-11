@@ -11,6 +11,8 @@ it contains.
 
 ## Usage
 
+![Copy-Lot main window](docs/images/main-window.png)
+
 1. Choose the aircraft model. The list comes from `copy-lot.ini` (see below).
 2. Choose the output directory: type it, or click **Browse…**.
 3. Paste the list of files to retrieve: one name per line, without `.pptx`.

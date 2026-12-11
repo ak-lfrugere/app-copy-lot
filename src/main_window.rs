@@ -8,6 +8,20 @@ use crate::config;
 
 pub const TITLE: &str = "Copy-Lot";
 
+// Resource IDs declared in app.rc.
+const ICON_ID: u16 = 1;
+
+/// Akkodis logo bitmap matching the display scale (100, 125, 150 or 200 %).
+fn logo_resource() -> String {
+    let id = match gui::dpi_x(100) {
+        ..=112 => 101,
+        113..=137 => 102,
+        138..=175 => 103,
+        _ => 104,
+    };
+    format!("#{id}")
+}
+
 pub fn run() {
     if let Err(err) = try_run() {
         w::HWND::NULL
@@ -47,6 +61,7 @@ impl MainWindow {
     fn new(sources: &[config::Source]) -> Self {
         let wnd = gui::WindowMain::new(gui::WindowMainOpts {
             title: TITLE,
+            class_icon: gui::Icon::Id(ICON_ID),
             size: gui::dpi(600, 585),
             ..Default::default()
         });
@@ -60,7 +75,19 @@ impl MainWindow {
                 },
             )
         };
+        // Static control showing a bitmap resource, named by its "#<id>" text.
+        let logo = gui::Label::new(
+            &wnd,
+            gui::LabelOpts {
+                text: &logo_resource(),
+                position: gui::dpi(20, 525),
+                size: gui::dpi(150, 44),
+                control_style: co::SS::BITMAP,
+                ..Default::default()
+            },
+        );
         let labels = vec![
+            logo,
             label("Model:", 20, 23),
             label("Output directory:", 20, 59),
             label(

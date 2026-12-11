@@ -40,13 +40,30 @@ logic only.
 | `src/main.rs` | Entry point; no console window (`windows_subsystem = "windows"`) |
 | `src/config.rs` | Reads and checks `copy-lot.ini` |
 | `src/main_window.rs` | Main window |
-| `app.manifest`, `app.rc`, `build.rs` | Manifest embedded in the executable: modern controls (ComCtl32 v6), no elevation |
+| `app.manifest`, `app.rc`, `build.rs` | Resources embedded in the executable: manifest (modern controls, no elevation), icon, logo |
+| `assets/` | Application icon (`copy-lot.ico`), Akkodis logo bitmaps (`logo-<scale>.bmp`) and their source (`akkodis-wordmark.png`) |
+| `tools/make-assets.ps1` | Regenerates the icon and the logo bitmaps |
 
 - The interface uses [winsafe](https://crates.io/crates/winsafe), a thin wrapper over
-  native Win32 controls: no runtime to ship and a small executable (about 300 KB),
+  native Win32 controls: no runtime to ship and a small executable (about 500 KB,
+  half of it the logo bitmaps),
   where a cross-platform GUI library weighed over 20 MB.
 - Every message shown by the application is in English. OS error messages are
   replaced by the error kind, because Windows writes them in its own language.
+
+## Icon and logo
+
+The icon (rotor slide) and the Akkodis Digital Factory logo follow the mockups. The
+logo is a bitmap resource per display scale (100, 125, 150, 200 %); the window picks
+the closest one. To change them, edit `tools/make-assets.ps1` or replace
+`assets/akkodis-wordmark.png` (white and yellow wordmark on a transparent
+background), then run on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/make-assets.ps1
+```
+
+The generated files are committed: the container build only embeds them.
 
 ## Mockups
 
