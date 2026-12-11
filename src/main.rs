@@ -3,15 +3,15 @@ mod config;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    match config::charger() {
+    match config::load() {
         Ok(sources) => {
             for source in sources {
-                println!("{} = {}", source.modele, source.repertoire.display());
+                println!("{} = {}", source.model, source.directory.display());
             }
             ExitCode::SUCCESS
         }
-        Err(erreur) => {
-            eprintln!("{erreur}");
+        Err(error) => {
+            eprintln!("{error}");
             ExitCode::FAILURE
         }
     }

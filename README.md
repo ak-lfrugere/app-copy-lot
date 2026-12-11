@@ -26,6 +26,8 @@ H140 = \\server\share\manuals\H140
 - Lines starting with `;` or `#` are comments.
 - The file must be saved as UTF-8. Copy-Lot refuses a malformed line, an empty model
   or directory, a model listed twice, or a file without any source.
+- If `copy-lot.ini` is missing or invalid, Copy-Lot shows the reason (file not
+  found, line number of the error…) and stops.
 
 ## Building Copy-Lot
 

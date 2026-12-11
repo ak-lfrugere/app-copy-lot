@@ -3,67 +3,67 @@
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-pub const NOM_FICHIER: &str = "copy-lot.ini";
+pub const FILE_NAME: &str = "copy-lot.ini";
 
 pub struct Source {
-    pub modele: String,
-    pub repertoire: PathBuf,
+    pub model: String,
+    pub directory: PathBuf,
 }
 
 /// Reads `copy-lot.ini`, located next to the executable.
-pub fn charger() -> Result<Vec<Source>, String> {
-    let chemin = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .with_file_name(NOM_FICHIER);
-    let texte = std::fs::read_to_string(&chemin).map_err(|e| match e.kind() {
-        ErrorKind::InvalidData => format!(
-            "{} doit être enregistré en UTF-8.",
-            chemin.display()
+pub fn load() -> Result<Vec<Source>, String> {
+    // Error kinds rather than OS messages, which Windows writes in its own language.
+    let path = std::env::current_exe()
+        .map_err(|e| format!("Cannot locate the executable: {}", e.kind()))?
+        .with_file_name(FILE_NAME);
+    let text = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+        ErrorKind::NotFound => format!(
+            "{} not found. Copy {FILE_NAME}.example next to the executable as {FILE_NAME}.",
+            path.display()
         ),
-        _ => format!("Impossible de lire {} : {}", chemin.display(), e),
+        ErrorKind::InvalidData => format!("{} must be saved as UTF-8.", path.display()),
+        kind => format!("Cannot read {}: {kind}", path.display()),
     })?;
-    analyser(&texte).map_err(|e| format!("{} : {}", chemin.display(), e))
+    parse(&text).map_err(|e| format!("{}: {}", path.display(), e))
 }
 
 /// Parses the file content: `Model = directory` lines of the `[sources]` section,
 /// `;` or `#` comments. The line order is kept.
-pub fn analyser(texte: &str) -> Result<Vec<Source>, String> {
+pub fn parse(text: &str) -> Result<Vec<Source>, String> {
     let mut sources: Vec<Source> = Vec::new();
-    let mut dans_sources = false;
-    for (index, ligne) in texte.trim_start_matches('\u{feff}').lines().enumerate() {
-        let numero = index + 1;
-        let ligne = ligne.trim();
-        if ligne.is_empty() || ligne.starts_with(';') || ligne.starts_with('#') {
+    let mut in_sources = false;
+    for (index, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        let number = index + 1;
+        let line = line.trim();
+        if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
             continue;
         }
-        if let Some(section) = ligne.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            dans_sources = section.trim().eq_ignore_ascii_case("sources");
+        if let Some(section) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            in_sources = section.trim().eq_ignore_ascii_case("sources");
             continue;
         }
-        if !dans_sources {
+        if !in_sources {
             continue;
         }
-        let Some((modele, repertoire)) = ligne.split_once('=') else {
+        let Some((model, directory)) = line.split_once('=') else {
             return Err(format!(
-                "ligne {numero} : « {ligne} » n'est pas de la forme Modèle = chemin"
+                "line {number}: \"{line}\" is not of the form Model = directory"
             ));
         };
-        let (modele, repertoire) = (modele.trim(), repertoire.trim());
-        if modele.is_empty() || repertoire.is_empty() {
-            return Err(format!("ligne {numero} : modèle ou chemin vide"));
+        let (model, directory) = (model.trim(), directory.trim());
+        if model.is_empty() || directory.is_empty() {
+            return Err(format!("line {number}: empty model or directory"));
         }
-        if sources.iter().any(|s| s.modele == modele) {
-            return Err(format!(
-                "ligne {numero} : le modèle « {modele} » apparaît deux fois"
-            ));
+        if sources.iter().any(|s| s.model == model) {
+            return Err(format!("line {number}: model \"{model}\" is listed twice"));
         }
         sources.push(Source {
-            modele: modele.to_string(),
-            repertoire: PathBuf::from(repertoire),
+            model: model.to_string(),
+            directory: PathBuf::from(directory),
         });
     }
     if sources.is_empty() {
-        return Err("aucune source dans la section [sources]".to_string());
+        return Err("no source in the [sources] section".to_string());
     }
     Ok(sources)
 }
@@ -72,30 +72,32 @@ pub fn analyser(texte: &str) -> Result<Vec<Source>, String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn lit_les_sources_dans_l_ordre() {
-        let texte = "\u{feff}; commentaire\n[autre]\nX = ignore\n[sources]\n\
-                     H160 = \\\\nas\\doc\\Ansible\r\n# autre commentaire\n\
-                     Super Puma = C:\\Sources\\SP\n";
-        let sources = analyser(texte).unwrap();
-        let modeles: Vec<&str> = sources.iter().map(|s| s.modele.as_str()).collect();
-        assert_eq!(modeles, ["H160", "Super Puma"]);
-        assert_eq!(sources[0].repertoire, PathBuf::from("\\\\nas\\doc\\Ansible"));
+    fn models(sources: &[Source]) -> Vec<&str> {
+        sources.iter().map(|s| s.model.as_str()).collect()
     }
 
     #[test]
-    fn refuse_les_fichiers_invalides() {
-        assert!(analyser("").is_err());
-        assert!(analyser("[sources]\nH160\n").is_err());
-        assert!(analyser("[sources]\nH160 =\n").is_err());
-        assert!(analyser("[sources]\nH160 = a\nH160 = b\n").is_err());
-        assert!(analyser("H160 = hors section\n").is_err());
+    fn reads_sources_in_order() {
+        let text = "\u{feff}; comment\n[other]\nX = ignored\n[sources]\n\
+                    H160 = \\\\nas\\doc\\Ansible\r\n# another comment\n\
+                    Super Puma = C:\\Sources\\SP\n";
+        let sources = parse(text).unwrap();
+        assert_eq!(models(&sources), ["H160", "Super Puma"]);
+        assert_eq!(sources[0].directory, PathBuf::from("\\\\nas\\doc\\Ansible"));
     }
 
     #[test]
-    fn l_exemple_est_valide() {
-        let sources = analyser(include_str!("../copy-lot.ini.example")).unwrap();
-        let modeles: Vec<&str> = sources.iter().map(|s| s.modele.as_str()).collect();
-        assert_eq!(modeles, ["H160", "H140", "H175", "Super Puma"]);
+    fn rejects_invalid_files() {
+        assert!(parse("").is_err());
+        assert!(parse("[sources]\nH160\n").is_err());
+        assert!(parse("[sources]\nH160 =\n").is_err());
+        assert!(parse("[sources]\nH160 = a\nH160 = b\n").is_err());
+        assert!(parse("H160 = outside the section\n").is_err());
+    }
+
+    #[test]
+    fn example_is_valid() {
+        let sources = parse(include_str!("../copy-lot.ini.example")).unwrap();
+        assert_eq!(models(&sources), ["H160", "H140", "H175", "Super Puma"]);
     }
 }
