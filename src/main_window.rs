@@ -62,7 +62,7 @@ impl MainWindow {
         let wnd = gui::WindowMain::new(gui::WindowMainOpts {
             title: TITLE,
             class_icon: gui::Icon::Id(ICON_ID),
-            size: gui::dpi(600, 585),
+            size: gui::dpi(600, 425),
             ..Default::default()
         });
         let label = |text: &str, x: i32, y: i32| {
@@ -80,7 +80,7 @@ impl MainWindow {
             &wnd,
             gui::LabelOpts {
                 text: &logo_resource(),
-                position: gui::dpi(20, 525),
+                position: gui::dpi(20, 365),
                 size: gui::dpi(150, 44),
                 control_style: co::SS::BITMAP,
                 ..Default::default()
@@ -129,7 +129,7 @@ impl MainWindow {
             gui::EditOpts {
                 position: gui::dpi(20, 118),
                 width: gui::dpi_x(558),
-                height: gui::dpi_y(400),
+                height: gui::dpi_y(240),
                 control_style: co::ES::MULTILINE | co::ES::WANTRETURN | co::ES::AUTOVSCROLL,
                 window_style: co::WS::CHILD
                     | co::WS::GROUP
@@ -146,7 +146,7 @@ impl MainWindow {
             &wnd,
             gui::ButtonOpts {
                 text: "Analyze",
-                position: gui::dpi(298, 532),
+                position: gui::dpi(298, 372),
                 width: gui::dpi_x(100),
                 height: gui::dpi_y(30),
                 window_style: disabled,
@@ -157,7 +157,7 @@ impl MainWindow {
             &wnd,
             gui::ButtonOpts {
                 text: "Retrieve sources",
-                position: gui::dpi(408, 532),
+                position: gui::dpi(408, 372),
                 width: gui::dpi_x(170),
                 height: gui::dpi_y(30),
                 window_style: disabled,

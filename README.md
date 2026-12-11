@@ -11,7 +11,7 @@ it contains.
 
 ## Usage
 
-![Copy-Lot main window](docs/images/main-window.png)
+<img src="docs/images/main-window.png" alt="Copy-Lot main window" width="530">
 
 1. Choose the aircraft model. The list comes from `copy-lot.ini` (see below).
 2. Choose the output directory: type it, or click **Browse…**.
