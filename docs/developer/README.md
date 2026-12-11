@@ -1,0 +1,22 @@
+# Copy-Lot: developer documentation
+
+For what the application does and how to use it, see the [README](../../README.md).
+
+## Build
+
+Nothing to install on the workstation besides Podman: the Rust toolchain runs in a
+Linux container that cross-compiles to Windows (`x86_64-pc-windows-gnu` target,
+with mingw-w64).
+
+```powershell
+podman compose build build
+podman compose run --rm build
+```
+
+Output: `dist\copy-lot.exe`.
+
+- The crate registry cache and `target/` are kept in Podman volumes, so later builds
+  are faster.
+- The `build` container cannot see `secrets/`: dependency build scripts run
+  arbitrary code during compilation.
+- The release profile is tuned for size (`opt-level = "z"`, LTO, stripped symbols).
