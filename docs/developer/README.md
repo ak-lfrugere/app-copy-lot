@@ -22,6 +22,33 @@ configuration described in the README.
   arbitrary code during compilation.
 - The release profile is tuned for size (`opt-level = "z"`, LTO, stripped symbols).
 
+## Signing (planned, not implemented)
+
+The executable is not signed yet. The plan, for when it is needed (SmartScreen or
+AppLocker blocking an unknown publisher):
+
+- **Certificate**: self-signed code signing certificate, `CN=th42.fr`, RSA 3072,
+  SHA-256, three years. Its public part (`codesign.cer`) is deployed by GPO to the
+  **Trusted Root Certification Authorities** and **Trusted Publishers** stores of
+  the workstations. A certificate and its key already exist outside the repository
+  (`secrets/`, ignored by Git), valid until 10 December 2029.
+- **Containers**: two more Podman Compose services on the builder image, which gets
+  `osslsigncode` and `openssl`:
+  - `certgen`, run once: creates the key and the certificate with `openssl`, writes
+    the key and its password to `secrets/` and the public certificate to
+    `certs/codesign.cer` (committed). It refuses to run while a key exists, so that
+    a key is never lost.
+  - `sign`, run after `build`: signs `dist/copy-lot.exe` in place with
+    `osslsigncode`. It only sees `dist/` and `secrets/` (read only); the `build`
+    container already cannot see `secrets/`.
+- **Timestamp**: DigiCert (`http://timestamp.digicert.com`), so that the signature
+  stays valid after the certificate expires. Signing then needs Internet access;
+  only the hash of the executable is sent.
+- **Check**: `Get-AuthenticodeSignature dist\copy-lot.exe` must say `Valid` on a
+  workstation that has the certificate.
+- **Key**: never committed; keep a copy in a safe place, or the next version cannot
+  be signed with the same certificate.
+
 ## Tests
 
 Tests run on Linux in the same container:
